@@ -6,128 +6,109 @@
   <title>Switchboard</title>
   <style>
     :root { color-scheme: light dark; --bg: #f8fafc; --card: #fff; --text: #0f172a; --muted: #64748b;
-            --line: #e2e8f0; --ok: #16a34a; --bad: #dc2626; --accent: #2563eb; }
+            --line: #e2e8f0; --ok: #16a34a; --bad: #dc2626; --warn: #d97706; --accent: #2563eb; }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #0b1120; --card: #131c31; --text: #e2e8f0; --muted: #94a3b8; --line: #243049; }
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
-    header { padding: 1.25rem 2rem; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+    header { padding: 1.25rem 2rem; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
     h1 { font-size: 1.25rem; margin: 0; }
-    header a { color: var(--accent); font-size: .9rem; }
+    h1 a { color: inherit; text-decoration: none; }
+    a { color: var(--accent); }
     main { max-width: 960px; margin: 0 auto; padding: 2rem; display: grid; gap: 1.5rem; }
-    .envs { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; }
     .card.live { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .card h2 { margin: 0 0 .75rem; font-size: 1rem; display: flex; align-items: center; gap: .5rem; text-transform: capitalize; }
+    .card h2 { margin: 0 0 .75rem; font-size: 1rem; display: flex; align-items: center; gap: .5rem; }
+    .cap { text-transform: capitalize; }
     .badge { font-size: .7rem; padding: .15rem .5rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
     .badge.live { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .swatch { height: 56px; border-radius: 8px; margin-bottom: .75rem; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 1.5rem; }
-    .row { display: flex; justify-content: space-between; font-size: .9rem; padding: .25rem 0; }
-    .row span:first-child { color: var(--muted); }
-    .health { font-weight: 600; }
-    .health.ok { color: var(--ok); } .health.bad { color: var(--bad); }
-    .actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .row { display: flex; justify-content: space-between; gap: 1rem; font-size: .9rem; padding: .25rem 0; }
+    .row span:first-child { color: var(--muted); white-space: nowrap; }
+    .row span:last-child { text-align: right; overflow-wrap: anywhere; }
+    .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; } .muted { color: var(--muted); }
+    .status { font-size: .85rem; }
+    .status.bad { font-weight: 400; }
+    .actions { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
     button { font: inherit; padding: .55rem 1rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { color: var(--bad); }
     button:disabled { opacity: .5; cursor: not-allowed; }
-    form { display: grid; grid-template-columns: 1fr 2fr auto; gap: .75rem; align-items: end; }
+    form { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; align-items: end; }
+    form .wide { grid-column: 1 / -1; }
     label { display: grid; gap: .25rem; font-size: .8rem; color: var(--muted); }
-    input[type=text] { font: inherit; padding: .5rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
-    input[type=color] { width: 100%; height: 38px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
-    .check { grid-auto-flow: column; align-items: center; justify-content: start; gap: .5rem; }
-    .form-actions { grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; }
+    input, textarea { font: inherit; padding: .5rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); width: 100%; }
+    textarea { font-family: ui-monospace, monospace; font-size: .85rem; min-height: 4.5rem; resize: vertical; }
     h3 { margin: 0 0 .75rem; font-size: .95rem; }
-    #toast { min-height: 1.4rem; font-size: .9rem; }
+    code { font-family: ui-monospace, monospace; font-size: .85em; }
+    #toast { min-height: 1.4rem; font-size: .9rem; margin: 0; }
     #toast.err { color: var(--bad); } #toast.ok { color: var(--ok); }
+    .banner { background: color-mix(in srgb, var(--warn) 15%, transparent); border: 1px solid var(--warn); border-radius: 12px; padding: .75rem 1rem; font-size: .9rem; }
+    .apps { display: grid; gap: .75rem; }
+    .app { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; text-decoration: none; color: inherit; }
+    .app:hover { border-color: var(--accent); }
+    .app .name { font-weight: 600; }
     ul { list-style: none; margin: 0; padding: 0; font-size: .85rem; }
     li { display: flex; gap: 1rem; padding: .35rem 0; border-top: 1px solid var(--line); }
     li time { color: var(--muted); white-space: nowrap; }
     li b { min-width: 4.5rem; }
-    @media (max-width: 640px) { .envs, form { grid-template-columns: 1fr; } }
+    details summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
+    details[open] summary { margin-bottom: .75rem; }
+    @media (max-width: 720px) { .grid2, form { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <header>
-    <h1>Switchboard</h1>
-    <a href="http://localhost:8080" target="_blank" rel="noopener">Open live site &#8599;</a>
+    <h1><a href="#/">Switchboard</a></h1>
+    <span id="nginx" class="status muted"></span>
   </header>
   <main>
-    <div class="envs" id="envs"></div>
-
-    <section class="card">
-      <h3>Deploy to <span id="target">inactive</span> environment</h3>
-      <form id="deploy">
-        <label>Version <input type="text" name="version" required pattern="[\w.\-]{1,32}" placeholder="2"></label>
-        <label>Message <input type="text" name="message" maxlength="120" placeholder="What changed in this release?"></label>
-        <label>Color <input type="color" name="color" value="#16a34a"></label>
-        <div class="form-actions">
-          <label class="check"><input type="checkbox" name="broken"> Simulate a broken release</label>
-          <button class="primary" type="submit">Deploy &amp; health-check</button>
-        </div>
-      </form>
-    </section>
-
-    <section class="card">
-      <h3>Traffic</h3>
-      <div class="actions">
-        <button class="primary" id="switch">Switch traffic</button>
-        <button id="rollback">Roll back</button>
-      </div>
-      <p id="toast" role="status"></p>
-    </section>
-
-    <section class="card">
-      <h3>History</h3>
-      <ul id="history"></ul>
-    </section>
+    <div id="banner"></div>
+    <div id="view"></div>
+    <p id="toast" role="status"></p>
   </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
-    const other = (e) => (e === 'blue' ? 'green' : 'blue');
-    let state = null;
+    const other = (s) => (s === 'blue' ? 'green' : 'blue');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    let info = { nginxRunning: true, httpPort: null };
+    let apps = [];
     let working = false;
 
-    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const route = () => {
+      const m = location.hash.match(/^#\/apps\/([^/]+)$/);
+      return m ? { view: 'app', id: decodeURIComponent(m[1]) } : { view: 'list' };
+    };
+    const appUrl = (id) => `http://${id}.localhost${info.httpPort && info.httpPort !== 80 ? ':' + info.httpPort : ''}/`;
+    const idle = (app) => (app.active ? other(app.active) : 'blue');
+
+    // KEY=value per line; blank lines and # comments ignored.
+    function parseEnv(text) {
+      const env = {};
+      for (const raw of text.split('\n')) {
+        const line = raw.trim();
+        if (!line || line.startsWith('#')) continue;
+        const i = line.indexOf('=');
+        if (i < 1) throw new Error(`Env line "${line}" must look like KEY=value`);
+        env[line.slice(0, i).trim()] = line.slice(i + 1);
+      }
+      return env;
+    }
+    const formatEnv = (env) => Object.entries(env || {}).map(([k, v]) => `${k}=${v}`).join('\n');
 
     function toast(msg, kind = '') {
       $('toast').textContent = msg;
       $('toast').className = kind;
     }
 
-    function render() {
-      if (!state) return;
-      $('target').textContent = other(state.active);
-      $('envs').innerHTML = ['blue', 'green'].map((env) => {
-        const s = state.envs[env];
-        const h = state.health[env];
-        const live = env === state.active;
-        return `<div class="card ${live ? 'live' : ''}">
-          <h2>${env} <span class="badge ${live ? 'live' : ''}">${live ? 'live' : 'idle'}</span></h2>
-          <div class="swatch" style="background:${esc(s.color)}">v${esc(s.version)}</div>
-          <div class="row"><span>Message</span><span>${esc(s.message)}</span></div>
-          <div class="row"><span>Running</span><span>${h.version ? 'v' + esc(h.version) : '&mdash;'}</span></div>
-          <div class="row"><span>Health</span><span class="health ${h.healthy ? 'ok' : 'bad'}">${h.healthy ? 'healthy' : 'unhealthy'}</span></div>
-        </div>`;
-      }).join('');
-      $('history').innerHTML = state.history.length
-        ? state.history.map((h) => `<li><time>${new Date(h.at).toLocaleTimeString()}</time><b>${esc(h.action)}</b><span>${esc(h.detail)}</span></li>`).join('')
-        : '<li>No activity yet</li>';
-      const idleHealthy = state.health[other(state.active)].healthy;
-      $('switch').disabled = working || !idleHealthy;
-      $('switch').title = idleHealthy ? '' : 'The idle environment is unhealthy';
-      const rb = state.rollback;
-      $('rollback').textContent = rb ? `Roll back to ${rb.env} (v${rb.version})` : 'Roll back';
-      $('rollback').disabled = working || !rb;
-      $('rollback').title = rb ? '' : 'Rollback becomes available after switching traffic, until the next deploy';
-    }
-
     async function call(method, path, body) {
       const res = await fetch('/api/' + path, {
         method,
-        headers: { 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined,
+        headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+        body: body !== undefined ? JSON.stringify(body) : undefined,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || res.statusText);
@@ -135,15 +116,18 @@
     }
 
     async function refresh() {
-      try { state = await call('GET', 'state'); } catch (e) { toast(e.message, 'err'); }
+      try {
+        [info, apps] = await Promise.all([call('GET', 'info'), call('GET', 'apps')]);
+      } catch (e) {
+        toast(e.message, 'err');
+      }
       render();
     }
 
     async function act(label, fn, success) {
       working = true; render(); toast(label + '...');
       try {
-        const result = await fn();
-        toast(success(result), 'ok');
+        toast(success(await fn()), 'ok');
       } catch (e) {
         toast(e.message, 'err');
       }
@@ -151,19 +135,189 @@
       await refresh();
     }
 
-    $('deploy').addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const f = new FormData(ev.target);
-      const body = { version: f.get('version'), message: f.get('message'), color: f.get('color'), broken: f.get('broken') === 'on' };
-      const rb = state.rollback;
-      if (rb && rb.env === other(state.active) &&
-          !confirm(`Deploying to ${rb.env} replaces v${rb.version}, so you will no longer be able to roll back to it. Continue?`)) return;
-      act('Deploying to ' + other(state.active), () => call('POST', 'deploy', body),
-        (r) => r.health.healthy ? `Deployed to ${r.target}, health check passed` : `Deployed to ${r.target} but it is UNHEALTHY. Traffic was not touched.`);
-    });
-    $('switch').addEventListener('click', () => act('Switching traffic', () => call('POST', 'switch'), (r) => `Traffic now goes to ${r.active}`));
-    $('rollback').addEventListener('click', () => act('Rolling back', () => call('POST', 'rollback'), (r) => `Rolled back to ${r.active}`));
+    // ---------- rendering ----------
 
+    function render() {
+      $('nginx').innerHTML = info.nginxRunning
+        ? `<span class="ok">&#9679;</span> Nginx on port ${esc(info.httpPort)}`
+        : '<span class="bad">&#9679;</span> Nginx not running';
+      $('banner').innerHTML = info.nginxRunning ? '' :
+        '<div class="banner">Nginx is not running, so nothing can be deployed or switched. Start it with <code>docker compose up -d</code>, then restart the dashboard to resync configs.</div>';
+
+      const r = route();
+      // Don't clobber a form the user is typing in.
+      if (document.activeElement && $('view').contains(document.activeElement) && document.activeElement.matches('input, textarea') && $('view').dataset.route === JSON.stringify(r)) {
+        updateLiveBits(r);
+        return;
+      }
+      $('view').dataset.route = JSON.stringify(r);
+      $('view').innerHTML = r.view === 'app' ? renderApp(apps.find((a) => a.id === r.id), r.id) : renderList();
+      bind(r);
+    }
+
+    function liveSummary(app) {
+      if (!app.active) return '<span class="muted">nothing live</span>';
+      const h = app.health[app.active];
+      return `<span class="cap">${esc(app.active)}</span> &middot; ${esc(app.sides[app.active].tag)} &middot; <span class="${h.healthy ? 'ok' : 'bad'}">${h.healthy ? 'healthy' : 'unhealthy'}</span>`;
+    }
+
+    function renderList() {
+      const list = apps.length
+        ? apps.map((a) => `<a class="card app" href="#/apps/${encodeURIComponent(a.id)}">
+            <span class="name">${esc(a.id)}</span><span>${liveSummary(a)}</span>
+            <span class="muted"><code>${esc(a.image)}</code></span><span class="muted">${esc(a.id)}.localhost</span>
+          </a>`).join('')
+        : '<div class="card muted">No apps yet. Register one below.</div>';
+      return `<section class="apps">${list}</section>
+        <section class="card">
+          <h3>Register an app</h3>
+          <form id="register">
+            <label>ID <input name="id" required pattern="[a-z][a-z0-9\\-]{0,30}" placeholder="shop"></label>
+            <label style="grid-column: span 2">Image (no tag) <input name="image" required placeholder="ghcr.io/me/shop"></label>
+            <label>Container port <input name="port" required type="number" min="1" max="65535" placeholder="8000"></label>
+            <label>Health path <input name="healthPath" value="/health" required pattern="/\\S*"></label>
+            <label class="wide">Environment (KEY=value per line, passed to every deploy)
+              <textarea name="env" placeholder="DATABASE_URL=postgres://..."></textarea></label>
+            <div class="wide actions"><button class="primary" type="submit" ${working ? 'disabled' : ''}>Register</button>
+              <span class="muted">The app will be served at <code>http://&lt;id&gt;.localhost${info.httpPort && info.httpPort !== 80 ? ':' + esc(info.httpPort) : ''}</code></span></div>
+          </form>
+        </section>`;
+    }
+
+    function sideCard(app, side) {
+      const rec = app.sides[side];
+      const h = app.health[side];
+      const live = app.active === side;
+      const rows = rec ? `
+          <div class="row"><span>Tag</span><span><code>${esc(rec.tag)}</code></span></div>
+          <div class="row"><span>Running</span><span data-live="running-${side}">${h.image ? `<code>${esc(h.image)}</code>` : '<span class="bad">not running</span>'}</span></div>
+          <div class="row"><span>Health</span><span data-live="health-${side}" class="${h.healthy ? 'ok' : 'bad'}">${h.healthy ? 'healthy' : 'unhealthy'}</span></div>
+          <div class="row"><span>Deployed</span><span>${esc(new Date(rec.deployedAt).toLocaleString())}</span></div>
+          ${Object.keys(rec.env).length ? `<div class="row"><span>Env</span><span>${Object.keys(rec.env).map(esc).join(', ')}</span></div>` : ''}`
+        : '<div class="row muted">Nothing deployed yet</div>';
+      return `<div class="card ${live ? 'live' : ''}">
+          <h2><span class="cap">${side}</span> <span class="badge ${live ? 'live' : ''}">${live ? 'live' : 'idle'}</span></h2>${rows}
+        </div>`;
+    }
+
+    function renderApp(app, id) {
+      if (!app) return `<div class="card">No app called <code>${esc(id)}</code>. <a href="#/">Back to apps</a></div>`;
+      const target = idle(app);
+      const targetHealthy = app.health[target].healthy;
+      const rb = app.rollback;
+      const dis = working || app.busy || !info.nginxRunning ? 'disabled' : '';
+      const history = app.history.length
+        ? app.history.map((h) => `<li><time>${esc(new Date(h.at).toLocaleString())}</time><b>${esc(h.action)}</b><span>${esc(h.detail)}</span></li>`).join('')
+        : '<li>No activity yet</li>';
+      return `
+        <section class="card">
+          <h2>${esc(app.id)} <a href="${esc(appUrl(app.id))}" target="_blank" rel="noopener" style="font-weight:400;font-size:.85rem">open &#8599;</a></h2>
+          <div class="row"><span>Image</span><span><code>${esc(app.image)}</code></span></div>
+          <div class="row"><span>Port / health</span><span><code>${esc(app.port)}</code> &middot; <code>${esc(app.healthPath)}</code></span></div>
+          <div class="row"><span>Live</span><span>${liveSummary(app)}</span></div>
+        </section>
+        <div class="grid2">${sideCard(app, 'blue')}${sideCard(app, 'green')}</div>
+        <section class="card">
+          <h3>Deploy to <span class="cap">${target}</span> (idle)</h3>
+          <form id="deploy">
+            <label>Tag <input name="tag" required placeholder="1.4.0"></label>
+            <label class="wide" style="grid-column: span 3">Env overrides for this deploy (KEY=value per line)
+              <textarea name="env" placeholder="BROKEN=true"></textarea></label>
+            <div class="wide actions"><button class="primary" type="submit" ${dis}>Deploy &amp; health-check</button>
+              <span class="muted">Image <code>${esc(app.image)}:&lt;tag&gt;</code>, pulled if not present locally.</span></div>
+          </form>
+        </section>
+        <section class="card">
+          <h3>Traffic</h3>
+          <div class="actions">
+            <button class="primary" id="switch" ${dis || (!app.sides[target] || !targetHealthy ? 'disabled' : '')}
+              title="${!app.sides[target] ? `Deploy to ${target} first` : targetHealthy ? '' : `${target} is unhealthy`}">Switch traffic to ${target}</button>
+            <button id="rollback" ${dis || (!rb ? 'disabled' : '')}
+              title="${rb ? '' : 'Rollback becomes available after switching traffic, until the next deploy'}">${rb ? `Roll back to ${esc(rb.side)} (${esc(rb.tag)})` : 'Roll back'}</button>
+          </div>
+        </section>
+        <section class="card"><h3>History</h3><ul>${history}</ul></section>
+        <section class="card">
+          <details>
+            <summary>Settings</summary>
+            <form id="settings">
+              <label style="grid-column: span 2">Image (no tag) <input name="image" required value="${esc(app.image)}"></label>
+              <label>Container port <input name="port" type="number" min="1" max="65535" required value="${esc(app.port)}"></label>
+              <label>Health path <input name="healthPath" required value="${esc(app.healthPath)}"></label>
+              <label class="wide">Environment (KEY=value per line)<textarea name="env">${esc(formatEnv(app.env))}</textarea></label>
+              <div class="wide actions"><button type="submit" ${dis}>Save settings</button>
+                <span class="muted">Applies from the next deploy. Running sides keep their settings.</span></div>
+            </form>
+            <div class="actions" style="margin-top:1rem"><button class="danger" id="remove" ${dis}>Remove app</button>
+              <span class="muted">Stops both containers and stops routing <code>${esc(app.id)}.localhost</code>.</span></div>
+          </details>
+        </section>`;
+    }
+
+    // Light refresh while a form has focus: only health indicators.
+    function updateLiveBits(r) {
+      if (r.view !== 'app') return;
+      const app = apps.find((a) => a.id === r.id);
+      if (!app) return;
+      for (const side of ['blue', 'green']) {
+        const h = app.health[side];
+        const health = document.querySelector(`[data-live="health-${side}"]`);
+        if (health) { health.textContent = h.healthy ? 'healthy' : 'unhealthy'; health.className = h.healthy ? 'ok' : 'bad'; }
+      }
+    }
+
+    // ---------- events ----------
+
+    function bind(r) {
+      const form = (id) => $(id) && Object.fromEntries(new FormData($(id)));
+      if (r.view === 'list') {
+        $('register').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const f = form('register');
+          let body;
+          try { body = { id: f.id, image: f.image, port: Number(f.port), healthPath: f.healthPath, env: parseEnv(f.env) }; }
+          catch (e) { return toast(e.message, 'err'); }
+          act(`Registering ${f.id}`, () => call('POST', 'apps', body), (a) => {
+            location.hash = `#/apps/${encodeURIComponent(a.id)}`;
+            return `Registered ${a.id}. Deploy a tag to get started.`;
+          });
+        });
+        return;
+      }
+      const app = apps.find((a) => a.id === r.id);
+      if (!app) return;
+      const p = `apps/${encodeURIComponent(app.id)}`;
+      const target = idle(app);
+
+      $('deploy').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const f = form('deploy');
+        let env;
+        try { env = parseEnv(f.env); } catch (e) { return toast(e.message, 'err'); }
+        const rb = app.rollback;
+        if (rb && rb.side === target &&
+            !confirm(`Deploying to ${target} replaces ${rb.tag}, so you will no longer be able to roll back to it. Continue?`)) return;
+        act(`Deploying ${f.tag} to ${target}`, () => call('POST', `${p}/deploy`, { tag: f.tag, env }),
+          (res) => res.health.healthy ? `Deployed ${f.tag} to ${res.side}, health check passed`
+            : `Deployed ${f.tag} to ${res.side} but it is UNHEALTHY. Traffic was not touched.`);
+      });
+      $('switch').addEventListener('click', () => act('Switching traffic', () => call('POST', `${p}/switch`, {}), (res) => `Traffic now goes to ${res.active}`));
+      $('rollback').addEventListener('click', () => act('Rolling back', () => call('POST', `${p}/rollback`, {}), (res) => `Rolled back to ${res.active}`));
+      $('settings').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const f = form('settings');
+        let body;
+        try { body = { image: f.image, port: Number(f.port), healthPath: f.healthPath, env: parseEnv(f.env) }; }
+        catch (e) { return toast(e.message, 'err'); }
+        act('Saving settings', () => call('PATCH', p, body), () => 'Settings saved. They apply from the next deploy.');
+      });
+      $('remove').addEventListener('click', () => {
+        if (!confirm(`Remove ${app.id}? Both containers are deleted and ${app.id}.localhost stops being served.`)) return;
+        act(`Removing ${app.id}`, () => call('DELETE', p), () => { location.hash = '#/'; return `Removed ${app.id}`; });
+      });
+    }
+
+    window.addEventListener('hashchange', () => { toast(''); render(); });
     refresh();
     setInterval(() => { if (!working) refresh(); }, 5000);
   </script>
