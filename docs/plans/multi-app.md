@@ -1,6 +1,9 @@
 # Plan: blue-green deploys for user-supplied apps
 
-Status: proposed. Implemented commit by commit as listed under [Commits](#commits).
+Status: implemented (commits 75508a5..HEAD on main). Deviations from this plan:
+- Each deployed side stores its own image, port and health path; PATCH never affects a live side.
+- Write requests also require JSON and a same-origin `Origin`, since the API can run arbitrary images.
+- `GET /api/info` reports whether Nginx is running and its real published port.
 
 ## Goal
 

@@ -1,25 +1,26 @@
 # AGENTS.md
 
-Blue-green deploy demo: Docker Compose (nginx + `blue` + `green`) driven by a Node dashboard. See `README.md` for usage.
+Blue-green deploys for user-supplied Docker images: Compose runs only Nginx, and a Node dashboard
+on the host starts app containers and writes Nginx config. See `README.md` for usage and
+`docs/plans/multi-app.md` for the design.
 
 ## Commands
-- Stack: `docker compose up -d --build` (site on :8080). Dashboard: `node dashboard/server.js` (binds 127.0.0.1:9000, `PORT` overrides).
-- No `package.json`, no npm deps, no lint, no CI. Everything uses Node built-ins only; keep it that way (both `dashboard/` and `demo-app/`).
-- Tests: `node --test dashboard/` (Node 20+). `dashboard/server.test.js` replaces `deps.compose`/`deps.sleep` with a fake Docker/Nginx and points `SWITCHBOARD_STATE_FILE`, `SWITCHBOARD_ENV_FILE`, `SWITCHBOARD_ACTIVE_CONF` at a temp dir. New Docker or Nginx calls in `server.js` must go through `compose()` and be added to `fakeCompose`, or the tests throw "unexpected compose call".
-- Real end-to-end check: start the stack, then use the API. If host port 8080 is taken, use a Compose override with `ports: !override` and export `COMPOSE_FILE`. The dashboard inherits it. Afterwards, restore `active.conf` and delete `.env`/`state.json`.
-- Verify by hand: `curl localhost:9000/api/state`, `POST /api/deploy` (JSON `{version,message,color,broken}`), `POST /api/switch`, `POST /api/rollback`.
+- Stack: `docker compose up -d` (port from `SWITCHBOARD_HTTP_PORT`, default 8080). Dashboard: `node dashboard/server.js` (binds 127.0.0.1:9000, `PORT` overrides).
+- Tests: `node --test dashboard/` (Node 20+). Runs `*.test.js` with a fake docker CLI (`dashboard/fake-docker.js`). Don't name helpers `test-*.js`, because Node runs those as tests.
+- No `package.json`, no npm deps, no lint, no CI. Node built-ins only; keep it that way. The root `node_modules/`, and the empty `backend/`, `frontend/`, `tests/` and `dist/` dirs, are untracked leftovers that nothing uses.
 
-## How it is wired
-- The dashboard runs on the **host** and shells out to `docker compose` with cwd = repo root. It needs Docker access and the stack already running.
-- App ports are not published. Health checks run with `docker compose exec -T <env> wget ... /health`, and traffic checks run inside the nginx container. Don't add host port mappings to check health.
-- Deploy always goes to the inactive env: it writes the repo-root `.env` (`BLUE_*`/`GREEN_*` vars consumed by `docker-compose.yml`), then runs `compose up -d --no-deps --force-recreate <env>`. Changing env var names means updating both `writeEnvFile()` and `docker-compose.yml`.
-- Switch rewrites `nginx/switchboard/active.conf` (upstream `active`), runs `nginx -t` then `nginx -s reload`, and polls `/health` through nginx until `env` matches. On failure it restores the old file. The `env` field in the demo app's `/health` response is load-bearing for this.
-- `nginx/switchboard/` is bind-mounted read-write. `nginx/nginx.conf` is read-only.
-- All mutating operations go through `exclusive()`. A concurrent call gets a 409 instead of being queued.
-- `state.rollback` is `{ env, version }` (the release that was live before the last switch). A switch sets it. A rollback clears it, since rollback is a one-step undo and not a toggle. A deploy clears it too, because a deploy always targets that env. The deploy saves state *before* `compose up` so a failed deploy can't leave a stale target. An old `previous` field is dropped on load on purpose.
+## How it is wired (`dashboard/`)
+- `server.js` (HTTP routes, CSRF checks) → `apps.js` (operations and per-app lock) → `docker.js` (all docker/nginx calls) plus `store.js` (state) and the pure `validate.js` and `nginx-conf.js`.
+- Every external call goes through `docker.deps.docker(...args)` (`execFile`, no shell). A new docker invocation must also be handled in `fake-docker.js`, or the tests throw "unexpected call".
+- Containers are `sb-<id>-<side>` on the `switchboard` network, with labels `switchboard.app` and `switchboard.side`. Nginx is the fixed container name `switchboard-nginx`. Override with `SWITCHBOARD_NGINX_CONTAINER`/`SWITCHBOARD_NETWORK`.
+- Health checks run `wget` **from the Nginx container** (busybox; non-2xx exits non-zero), never inside the app container, because user images may not have wget.
+- The generated `nginx/switchboard/apps/<id>.conf` uses `set $sb_upstream ...; proxy_pass $sb_upstream;` plus the Docker DNS `resolver` in `nginx.conf`. This keeps `nginx -t` passing when a container is missing; don't change it to a static `upstream`. `/__switchboard/side` lets the dashboard confirm a reload took effect.
+- Each `app.sides[side]` stores the image, tag, port, health path and env it was deployed with. Nginx config and health checks use those values, not the app's current settings (PATCH only affects future deploys).
+- Rollback is `app.rollback = {side, image, tag}`. A switch sets it. A rollback clears it (one-step undo). A deploy to that side clears it, and saves before `docker run` so a failed deploy can't leave it stale. A failed pull changes nothing.
+- Never hold state across an `await`: `saveApp()` re-reads `state.json` and replaces one app, because operations on different apps run concurrently.
 
 ## Gotchas
-- `nginx/switchboard/active.conf` is tracked but rewritten on every switch. Don't commit runtime changes to it; the committed version points at `blue`.
-- `dashboard/state.json` and `.env` are gitignored runtime state. If you delete `state.json`, the dashboard assumes `blue` is active even when `active.conf` points at green. Nothing reconciles the two.
-- `parseSettings()` rejects quotes, `$`, backslashes and newlines in `message` because the value is written into `.env`, where Compose interpolates it. Keep that validation if you touch it.
-- `BROKEN=true` makes the demo app return 500 on every route, including `/health`. That is how "broken release" is simulated.
+- Runtime state is gitignored: `dashboard/state.json` (holds env values, including secrets, in plaintext), `dashboard/state.v1.json` (the old format, moved aside), and `nginx/switchboard/apps/*.conf`. On startup the dashboard regenerates the confs from state and deletes stray ones.
+- Write requests need `Content-Type: application/json`. Requests with a foreign `Origin` get 403.
+- End-to-end check without touching a user's running stack: use `docker compose -p <other> up -d` with another `SWITCHBOARD_HTTP_PORT`, `PORT=<other>` for the dashboard and `SWITCHBOARD_STATE_FILE` in a temp dir. Traffic: `curl -H 'Host: <id>.localhost' localhost:<port>`. Clean up with `docker rm -f $(docker ps -aq --filter label=switchboard.app)`, then `compose -p <other> down`, then delete `nginx/switchboard/apps/*.conf`. Note the fixed names: two stacks can't both have the `switchboard-nginx` container or the `switchboard` network.
+- The demo image bakes in its version: `docker build --build-arg VERSION=2 -t switchboard-demo:2 demo-app`. Env `BROKEN=true` makes every route return 500.
