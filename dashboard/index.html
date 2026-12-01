@@ -117,7 +117,10 @@
       const idleHealthy = state.health[other(state.active)].healthy;
       $('switch').disabled = working || !idleHealthy;
       $('switch').title = idleHealthy ? '' : 'The idle environment is unhealthy';
-      $('rollback').disabled = working || !state.rollback;
+      const rb = state.rollback;
+      $('rollback').textContent = rb ? `Roll back to ${rb.env} (v${rb.version})` : 'Roll back';
+      $('rollback').disabled = working || !rb;
+      $('rollback').title = rb ? '' : 'Rollback becomes available after switching traffic, until the next deploy';
     }
 
     async function call(method, path, body) {
@@ -152,6 +155,9 @@
       ev.preventDefault();
       const f = new FormData(ev.target);
       const body = { version: f.get('version'), message: f.get('message'), color: f.get('color'), broken: f.get('broken') === 'on' };
+      const rb = state.rollback;
+      if (rb && rb.env === other(state.active) &&
+          !confirm(`Deploying to ${rb.env} replaces v${rb.version}, so you will no longer be able to roll back to it. Continue?`)) return;
       act('Deploying to ' + other(state.active), () => call('POST', 'deploy', body),
         (r) => r.health.healthy ? `Deployed to ${r.target}, health check passed` : `Deployed to ${r.target} but it is UNHEALTHY. Traffic was not touched.`);
     });
