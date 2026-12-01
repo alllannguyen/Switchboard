@@ -5,3 +5,4 @@ node_modules/
 dashboard/state.json
 dashboard/state.v1.json
 dashboard/*.tmp
+nginx/switchboard/apps/*.conf
