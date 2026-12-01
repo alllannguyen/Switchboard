@@ -117,7 +117,7 @@
       const idleHealthy = state.health[other(state.active)].healthy;
       $('switch').disabled = working || !idleHealthy;
       $('switch').title = idleHealthy ? '' : 'The idle environment is unhealthy';
-      $('rollback').disabled = working || !state.previous;
+      $('rollback').disabled = working || !state.rollback;
     }
 
     async function call(method, path, body) {

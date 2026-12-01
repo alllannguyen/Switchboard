@@ -40,17 +40,26 @@ class HttpError extends Error {
 
 // ---------- state ----------
 
+// state.rollback is { env, version }: the environment that served traffic before the
+// last switch and the release it was running then. It is cleared as soon as that
+// release is gone (a deploy overwrote it) or has been used (after a rollback).
 function loadState() {
+  let state;
   try {
-    return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    state = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
   } catch {
     return {
       active: 'blue',
       envs: { blue: { ...DEFAULT_SETTINGS }, green: { ...DEFAULT_SETTINGS } },
-      previous: null,
+      rollback: null,
       history: [],
     };
   }
+  // Older state files stored only `previous` (an env name), which may already point at
+  // a newer deploy. It cannot be trusted, so rollback stays unavailable until the next switch.
+  if ('previous' in state) delete state.previous;
+  if (!state.rollback) state.rollback = null;
+  return state;
 }
 
 function saveState(state) {
@@ -159,27 +168,55 @@ function deploy(body) {
     const target = other(state.active);
 
     state.envs[target] = settings;
+    // Recreating the target destroys the release a rollback would return to.
+    let note = '';
+    if (state.rollback && state.rollback.env === target) {
+      note = ` (rollback to v${state.rollback.version} no longer available)`;
+      state.rollback = null;
+    }
     writeEnvFile(state);
-    await compose('up', '-d', '--no-deps', '--force-recreate', target);
+    // Persist before touching containers, so a failed deploy cannot leave a stale rollback behind.
+    saveState(state);
+
+    try {
+      await compose('up', '-d', '--no-deps', '--force-recreate', target);
+    } catch (err) {
+      log(state, 'deploy', `v${settings.version} to ${target}: FAILED${note}`);
+      saveState(state);
+      throw err;
+    }
     const health = await waitHealthy(target);
 
-    log(state, 'deploy', `v${settings.version} to ${target}: ${health.healthy ? 'healthy' : 'UNHEALTHY'}`);
+    log(state, 'deploy', `v${settings.version} to ${target}: ${health.healthy ? 'healthy' : 'UNHEALTHY'}${note}`);
     saveState(state);
     return { target, health };
   });
 }
 
-function switchTo(env, action) {
+// action is 'switch' (move traffic to the idle env) or 'rollback' (undo the last switch).
+function switchTraffic(action) {
   return exclusive(async () => {
     const state = loadState();
-    if (env === state.active) throw new HttpError(400, `${env} is already active`);
+    const from = state.active;
+    let env;
+    if (action === 'rollback') {
+      if (!state.rollback) throw new HttpError(400, 'Nothing to roll back to');
+      env = state.rollback.env;
+    } else {
+      env = other(from);
+    }
+    if (env === from) throw new HttpError(400, `${env} is already active`);
 
     const health = await checkHealth(env);
-    if (!health.healthy) throw new HttpError(409, `Refusing to switch: ${env} failed its health check`);
+    if (!health.healthy) throw new HttpError(409, `Refusing to ${action === 'rollback' ? 'roll back' : 'switch'}: ${env} failed its health check`);
+    if (action === 'rollback' && health.version !== state.rollback.version) {
+      throw new HttpError(409, `Refusing to roll back: ${env} runs v${health.version}, expected v${state.rollback.version}`);
+    }
 
     await pointNginxAt(env);
-    state.previous = state.active;
     state.active = env;
+    // A rollback is a one-step undo; a switch makes the old live release the rollback target.
+    state.rollback = action === 'rollback' ? null : { env: from, version: state.envs[from].version };
     log(state, action, `traffic moved to ${env} (v${state.envs[env].version})`);
     saveState(state);
     return { active: env };
@@ -213,12 +250,8 @@ const readBody = (req) =>
 const routes = {
   'GET /api/state': () => getState(),
   'POST /api/deploy': async (req) => deploy(await readBody(req)),
-  'POST /api/switch': () => switchTo(other(loadState().active), 'switch'),
-  'POST /api/rollback': () => {
-    const { previous } = loadState();
-    if (!previous) throw new HttpError(400, 'Nothing to roll back to');
-    return switchTo(previous, 'rollback');
-  },
+  'POST /api/switch': () => switchTraffic('switch'),
+  'POST /api/rollback': () => switchTraffic('rollback'),
 };
 
 const server = http.createServer(async (req, res) => {
@@ -245,4 +278,4 @@ if (require.main === module) {
   server.listen(PORT, '127.0.0.1', () => console.log(`switchboard dashboard on http://localhost:${PORT}`));
 }
 
-module.exports = { server, deps, routes, deploy, switchTo, getState, loadState, parseSettings };
+module.exports = { server, deps, routes, deploy, switchTraffic, getState, loadState, parseSettings };
