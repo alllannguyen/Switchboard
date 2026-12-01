@@ -16,7 +16,9 @@
     h1 { font-size: 1.25rem; margin: 0; }
     h1 a { color: inherit; text-decoration: none; }
     a { color: var(--accent); }
-    main { max-width: 960px; margin: 0 auto; padding: 2rem; display: grid; gap: 1.5rem; }
+    main, #view { display: grid; gap: 1.5rem; }
+    main { max-width: 960px; margin: 0 auto; padding: 2rem; }
+    #banner:empty { display: none; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; }
     .card.live { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
