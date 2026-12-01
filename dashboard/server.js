@@ -4,9 +4,10 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const STATE_FILE = path.join(__dirname, 'state.json');
-const ENV_FILE = path.join(ROOT, '.env');
-const ACTIVE_CONF = path.join(ROOT, 'nginx', 'switchboard', 'active.conf');
+// Paths can be overridden so tests never touch the real runtime files.
+const STATE_FILE = process.env.SWITCHBOARD_STATE_FILE || path.join(__dirname, 'state.json');
+const ENV_FILE = process.env.SWITCHBOARD_ENV_FILE || path.join(ROOT, '.env');
+const ACTIVE_CONF = process.env.SWITCHBOARD_ACTIVE_CONF || path.join(ROOT, 'nginx', 'switchboard', 'active.conf');
 const PORT = process.env.PORT || 9000;
 const ENVS = ['blue', 'green'];
 
@@ -22,7 +23,12 @@ const run = (cmd, args) =>
     });
   });
 
-const compose = (...args) => run('docker', ['compose', ...args]);
+// Side effects on the outside world, swappable by tests.
+const deps = {
+  compose: (...args) => run('docker', ['compose', ...args]),
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+};
+const compose = (...args) => deps.compose(...args);
 const other = (env) => (env === 'blue' ? 'green' : 'blue');
 
 class HttpError extends Error {
@@ -88,7 +94,7 @@ async function waitHealthy(env, attempts = 10, delayMs = 1000) {
   for (let i = 0; i < attempts; i++) {
     result = await checkHealth(env);
     if (result.healthy) return result;
-    await new Promise((r) => setTimeout(r, delayMs));
+    await deps.sleep(delayMs);
   }
   return result;
 }
@@ -117,7 +123,7 @@ async function waitForTraffic(env, attempts = 20, delayMs = 250) {
       const out = await compose('exec', '-T', 'nginx', 'wget', '-qO-', 'http://127.0.0.1/health');
       if (JSON.parse(out).env === env) return true;
     } catch {}
-    await new Promise((r) => setTimeout(r, delayMs));
+    await deps.sleep(delayMs);
   }
   return false;
 }
@@ -238,3 +244,5 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(PORT, '127.0.0.1', () => console.log(`switchboard dashboard on http://localhost:${PORT}`));
 }
+
+module.exports = { server, deps, routes, deploy, switchTo, getState, loadState, parseSettings };
