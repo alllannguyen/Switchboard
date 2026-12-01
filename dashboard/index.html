@@ -15,6 +15,10 @@
     header { padding: 1.25rem 2rem; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
     h1 { font-size: 1.25rem; margin: 0; }
     h1 a { color: inherit; text-decoration: none; }
+    .brand { display: flex; align-items: center; gap: 1rem; min-height: 2.25rem; }
+    .back { font-size: .9rem; padding: .35rem .75rem; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--text); background: var(--card); }
+    .back:hover { border-color: var(--accent); color: var(--accent); }
+    .back[hidden] { display: none; }
     a { color: var(--accent); }
     main, #view { display: grid; gap: 1.5rem; }
     main { max-width: 960px; margin: 0 auto; padding: 2rem; }
@@ -62,7 +66,10 @@
 </head>
 <body>
   <header>
-    <h1><a href="#/">Switchboard</a></h1>
+    <div class="brand">
+      <a id="back" class="back" href="#/" hidden>&larr; All apps</a>
+      <h1><a href="#/">Switchboard</a></h1>
+    </div>
     <span id="nginx" class="status muted"></span>
   </header>
   <main>
@@ -148,6 +155,7 @@
         '<div class="banner">Nginx is not running, so nothing can be deployed or switched. Start it with <code>docker compose up -d</code>, then restart the dashboard to resync configs.</div>';
 
       const r = route();
+      $('back').hidden = r.view !== 'app';
       // Don't clobber a form the user is typing in.
       if (document.activeElement && $('view').contains(document.activeElement) && document.activeElement.matches('input, textarea') && $('view').dataset.route === JSON.stringify(r)) {
         updateLiveBits(r);
