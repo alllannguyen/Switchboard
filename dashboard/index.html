@@ -311,7 +311,7 @@
           try { body = { id: f.id, image: f.image, port: Number(f.port), healthPath: f.healthPath, env: parseEnv(f.env) }; }
           catch (e) { return toast(e.message, 'err'); }
           act(`Registering ${f.id}`, () => call('POST', 'apps', body), (a) => {
-            location.hash = `#/apps/${encodeURIComponent(a.id)}`;
+            navigate(`#/apps/${encodeURIComponent(a.id)}`);
             return `Registered ${a.id}. Deploy a tag to get started.`;
           });
         });
@@ -346,11 +346,14 @@
       });
       $('remove').addEventListener('click', () => {
         if (!confirm(`Remove ${app.id}? Both containers are deleted and ${app.id}.localhost stops being served.`)) return;
-        act(`Removing ${app.id}`, () => call('DELETE', p), () => { location.hash = '#/'; return `Removed ${app.id}`; });
+        act(`Removing ${app.id}`, () => call('DELETE', p), () => { navigate('#/'); return `Removed ${app.id}`; });
       });
     }
 
-    window.addEventListener('hashchange', () => { toast(''); render(); });
+    // Navigation by the user clears the message; navigation after an action keeps its result message.
+    let keepToast = false;
+    const navigate = (hash) => { keepToast = true; location.hash = hash; };
+    window.addEventListener('hashchange', () => { if (!keepToast) toast(''); keepToast = false; render(); });
     call('GET', 'samples').then((s) => { samples = s; render(); }, () => {});
     refresh();
     setInterval(() => { if (!working) refresh(); }, 5000);
