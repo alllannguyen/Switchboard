@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const apps = require('./apps');
 const dockerOps = require('./docker');
+const seed = require('./seed');
 const { HttpError } = require('./validate');
 
 const PORT = process.env.PORT || 9000;
@@ -41,6 +42,7 @@ const readBody = (req) =>
 const ID = '([^/]+)';
 const routes = [
   ['GET', '/api/info', () => info()],
+  ['GET', '/api/samples', () => seed.SAMPLE_APPS],
   ['GET', '/api/apps', () => apps.listApps()],
   ['POST', '/api/apps', async (req) => apps.register(await readBody(req))],
   ['GET', `/api/apps/${ID}`, (req, id) => apps.showApp(id)],
@@ -90,11 +92,32 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Sync Nginx from state (waiting for Nginx if the stack isn't up yet), then set up the
+// example images and the default "demo" app.
+async function startup() {
+  for (let warned = false; ; ) {
+    try {
+      await apps.syncNginx();
+      break;
+    } catch (err) {
+      if (!warned) console.warn(`Waiting for Nginx; start it with: docker compose up -d (${err.message})`);
+      warned = true;
+      await dockerOps.deps.sleep(5000);
+    }
+  }
+  console.log('Nginx config synced from state');
+  if (process.env.SWITCHBOARD_SEED === '0') return;
+  try {
+    console.log('Building the v1/v2 example images...');
+    const created = await seed.run();
+    console.log(created ? 'Created the default app "demo": v1 live on blue, v2 ready on green' : 'Example images ready; default app "demo" already exists');
+  } catch (err) {
+    console.error(`Could not set up the example images or default app: ${err.message}`);
+  }
+}
+
 if (require.main === module) {
-  apps.syncNginx().then(
-    () => console.log('Nginx config synced from state'),
-    (err) => console.warn(`Could not sync Nginx (is the stack up? docker compose up -d): ${err.message}`),
-  );
+  startup();
   server.listen(PORT, '127.0.0.1', () => console.log(`switchboard dashboard on http://localhost:${PORT}`));
 }
 

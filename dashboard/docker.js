@@ -26,11 +26,18 @@ const docker = (...args) => deps.docker(...args);
 
 // ---------- images and containers ----------
 
+async function buildImage(dir, buildArgs, tags) {
+  const args = ['build', '-q'];
+  for (const [k, v] of Object.entries(buildArgs)) args.push('--build-arg', `${k}=${v}`);
+  for (const t of tags) args.push('-t', t);
+  args.push(dir);
+  await docker(...args);
+}
+
+const imageExists = (ref) => docker('image', 'inspect', '--format', '{{.Id}}', ref).then(() => true, () => false);
+
 async function ensureImage(ref) {
-  try {
-    await docker('image', 'inspect', '--format', '{{.Id}}', ref);
-    return;
-  } catch {}
+  if (await imageExists(ref)) return;
   try {
     await docker('pull', '-q', ref);
   } catch (err) {
@@ -159,7 +166,7 @@ async function syncConfs(apps) {
 }
 
 module.exports = {
-  deps, NGINX, NETWORK, APPS_DIR,
-  ensureImage, startContainer, removeContainer, runningImage, checkHealth, waitHealthy,
+  deps, ROOT, NGINX, NETWORK, APPS_DIR,
+  buildImage, imageExists, ensureImage, startContainer, removeContainer, runningImage, checkHealth, waitHealthy,
   applyConf, removeConf, syncConfs,
 };

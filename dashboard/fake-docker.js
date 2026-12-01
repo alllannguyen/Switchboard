@@ -43,6 +43,16 @@ function createFakeDocker({ appsDir, nginx = 'switchboard-nginx' }) {
       if (!world.images.has(rest[rest.length - 1])) throw new Error('Error: No such image');
       return 'sha256:fake';
     }
+    if (cmd === 'build') {
+      if (world.failBuild) throw new Error('ERROR: failed to resolve source metadata for docker.io/library/node:22-alpine');
+      const buildArgs = {};
+      for (let i = 0; i < rest.length; i++) {
+        if (rest[i] === '-t') world.images.add(rest[++i]);
+        else if (rest[i] === '--build-arg') { const [k, ...v] = rest[++i].split('='); buildArgs[k] = v.join('='); }
+      }
+      (world.builds ||= []).push(buildArgs);
+      return 'sha256:built';
+    }
     if (cmd === 'pull') {
       const ref = rest[rest.length - 1];
       if (!world.registry.has(ref)) throw new Error(`Error response from daemon: manifest for ${ref} not found`);
