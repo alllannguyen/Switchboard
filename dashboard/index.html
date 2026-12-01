@@ -78,6 +78,7 @@
 
     let info = { nginxRunning: true, httpPort: null };
     let apps = [];
+    let samples = []; // example apps from /api/samples, offered in the register form
     let working = false;
 
     const route = () => {
@@ -152,8 +153,22 @@
         updateLiveBits(r);
         return;
       }
+      // Keep what the user typed (and open <details>) across the periodic re-render of the same page.
+      const sameRoute = $('view').dataset.route === JSON.stringify(r);
+      const kept = {};
+      if (sameRoute) {
+        for (const el of $('view').querySelectorAll('form [name]')) kept[`${el.form.id}.${el.name}`] = el.value;
+        for (const d of $('view').querySelectorAll('details')) kept.detailsOpen = d.open;
+      }
       $('view').dataset.route = JSON.stringify(r);
       $('view').innerHTML = r.view === 'app' ? renderApp(apps.find((a) => a.id === r.id), r.id) : renderList();
+      if (sameRoute) {
+        for (const el of $('view').querySelectorAll('form [name]')) {
+          const k = `${el.form.id}.${el.name}`;
+          if (k in kept) el.value = kept[k];
+        }
+        for (const d of $('view').querySelectorAll('details')) d.open = !!kept.detailsOpen;
+      }
       bind(r);
     }
 
@@ -173,6 +188,13 @@
       return `<section class="apps">${list}</section>
         <section class="card">
           <h3>Register an app</h3>
+          ${samples.length ? `<div class="actions" style="margin-bottom:1rem"><span class="muted">Examples:</span>
+            ${samples.map((s) => {
+              const taken = apps.some((a) => a.id === s.id);
+              return `<button type="button" data-sample="${esc(s.id)}" ${taken ? 'disabled' : ''}
+                title="${taken ? 'Already registered' : esc(s.description)}">${esc(s.id)}</button>`;
+            }).join('')}
+            <span class="muted">fills in the form below</span></div>` : ''}
           <form id="register">
             <label>ID <input name="id" required pattern="[a-z][a-z0-9\\-]{0,30}" placeholder="shop"></label>
             <label style="grid-column: span 2">Image (no tag) <input name="image" required placeholder="ghcr.io/me/shop"></label>
@@ -208,6 +230,7 @@
       const targetHealthy = app.health[target].healthy;
       const rb = app.rollback;
       const dis = working || app.busy || !info.nginxRunning ? 'disabled' : '';
+      const sampleTag = samples.find((s) => s.image === app.image)?.tag || '';
       const history = app.history.length
         ? app.history.map((h) => `<li><time>${esc(new Date(h.at).toLocaleString())}</time><b>${esc(h.action)}</b><span>${esc(h.detail)}</span></li>`).join('')
         : '<li>No activity yet</li>';
@@ -222,7 +245,7 @@
         <section class="card">
           <h3>Deploy to <span class="cap">${target}</span> (idle)</h3>
           <form id="deploy">
-            <label>Tag <input name="tag" required placeholder="1.4.0"></label>
+            <label>Tag <input name="tag" required value="${esc(sampleTag)}" placeholder="${app.image === 'switchboard-demo' ? '1 or 2' : '1.4.0'}"></label>
             <label class="wide" style="grid-column: span 3">Env overrides for this deploy (KEY=value per line)
               <textarea name="env" placeholder="BROKEN=true"></textarea></label>
             <div class="wide actions"><button class="primary" type="submit" ${dis}>Deploy &amp; health-check</button>
@@ -273,6 +296,14 @@
     function bind(r) {
       const form = (id) => $(id) && Object.fromEntries(new FormData($(id)));
       if (r.view === 'list') {
+        for (const btn of document.querySelectorAll('[data-sample]')) {
+          btn.addEventListener('click', () => {
+            const s = samples.find((x) => x.id === btn.dataset.sample);
+            const f = $('register').elements;
+            f.id.value = s.id; f.image.value = s.image; f.port.value = s.port; f.healthPath.value = s.healthPath; f.env.value = '';
+            toast(`Filled in ${s.id} (${s.description}). Register it, then deploy tag "${s.tag}".`);
+          });
+        }
         $('register').addEventListener('submit', (ev) => {
           ev.preventDefault();
           const f = form('register');
@@ -320,6 +351,7 @@
     }
 
     window.addEventListener('hashchange', () => { toast(''); render(); });
+    call('GET', 'samples').then((s) => { samples = s; render(); }, () => {});
     refresh();
     setInterval(() => { if (!working) refresh(); }, 5000);
   </script>
