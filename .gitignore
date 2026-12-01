@@ -3,3 +3,5 @@ node_modules/
 .DS_Store
 *.log
 dashboard/state.json
+dashboard/state.v1.json
+dashboard/*.tmp
